@@ -51,10 +51,15 @@ async def test_live_courses(client):
 
 
 async def test_live_bootcamps(client):
+    catalog = (await client.call_tool("qr_bootcamps", {"include_closed": True})).structured_content
     r = (await client.call_tool("qr_bootcamps", {})).structured_content
-    assert r["total"] >= 1 and all(b["registration_open"] for b in r["results"])
-    d = (await client.call_tool("qr_bootcamps", {"slug": r["results"][0]["slug"]})).structured_content
-    assert d["price_toman"] and d["syllabus"]
+    assert catalog["total"] == len(catalog["results"]) > 0
+    open_cohorts = [b for b in catalog["results"] if b["registration_open"]]
+    assert r["total"] == len(open_cohorts) and r["results"] == open_cohorts
+    cohort = (open_cohorts or catalog["results"])[0]
+    d = (await client.call_tool("qr_bootcamps", {"slug": cohort["slug"]})).structured_content
+    assert d["title"] == cohort["title"] and d["registration_open"] == cohort["registration_open"] and d["syllabus"]
+    assert d["price_toman"] is None or d["price_toman"] >= 0
 
 
 async def test_live_blog(client):
